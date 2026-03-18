@@ -1,0 +1,634 @@
+<!doctype html>
+
+<html lang="pt-BR" class="h-full">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Jogo de Encaixar – Termos Anatômicos</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.263.0/dist/umd/lucide.min.js"></script>
+  <script src="/_sdk/element_sdk.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; }.term-card {
+  cursor: grab;
+  user-select: none;
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+.term-card:active { cursor: grabbing; }
+.term-card:hover:not(.used) { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0,0,0,0.15); }
+.term-card.used { opacity: 0.35; cursor: not-allowed; pointer-events: none; }
+.term-card.selected { transform: scale(1.05); box-shadow: 0 0 0 3px #fff, 0 0 0 6px #f97316; }
+
+.drop-zone {
+  min-height: 52px;
+  border: 2px dashed #94a3b8;
+  border-radius: 12px;
+  transition: all 0.2s ease;
+}
+.drop-zone.drag-over { border-color: #f97316; background: #fff7ed; }
+.drop-zone.filled { border-style: solid; }
+.drop-zone.correct { border-color: #16a34a; background: #f0fdf4; }
+.drop-zone.incorrect { border-color: #dc2626; background: #fef2f2; }
+
+.question-card {
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+.question-card.drag-over-parent { border-color: #f97316; background: #fffbf5; }
+
+@keyframes popIn {
+  0% { transform: scale(0.8); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-6px); }
+  40% { transform: translateX(6px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(4px); }
+}
+.anim-pop { animation: popIn 0.3s ease forwards; }
+.anim-shake { animation: shake 0.4s ease; }
+
+.confetti-piece {
+  position: fixed;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  pointer-events: none;
+  z-index: 9999;
+}
+
+.toast {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%) translateY(80px);
+  padding: 14px 28px;
+  border-radius: 14px;
+  font-weight: 700;
+  font-size: 1rem;
+  z-index: 999;
+  opacity: 0;
+  transition: transform 0.4s ease, opacity 0.4s ease;
+  pointer-events: none;
+}
+.toast.show {
+  transform: translateX(-50%) translateY(0);
+  opacity: 1;
+}
+
+.progress-bar-fill {
+  transition: width 0.5s ease;
+}
+
+.star { display: inline-block; font-size: 2rem; }
+.star.earned { animation: popIn 0.4s ease forwards; }
+
+  </style>
+  <style>body { box-sizing: border-box; }</style>
+  <script src="/_sdk/data_sdk.js" type="text/javascript"></script>
+ </head>
+ <body class="h-full overflow-auto" style="font-family: 'Nunito', sans-serif;">
+  <div id="app" class="h-full w-full" style="background: linear-gradient(160deg, #0f172a 0%, #1e293b 50%, #0f172a 100%);">
+   <div class="w-full px-4 pt-5 pb-3">
+    <div class="max-w-6xl mx-auto">
+     <div class="rounded-2xl p-5" data-surface style="background: linear-gradient(135deg, #1e293b, #334155); border: 1px solid #334155;">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+       <div>
+        <h1 id="gameTitle" class="text-2xl md:text-3xl font-black text-white mb-1" style="letter-spacing: -0.5px;">🧬 Jogo de Encaixar</h1>
+        <p id="gameSubtitle" class="text-slate-400 text-sm md:text-base">Arraste os termos anatômicos para as definições corretas</p>
+       </div>
+       <div class="flex flex-wrap gap-2">
+        <button id="btnCheck" onclick="checkAnswers()" class="flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm text-white" style="background: linear-gradient(135deg, #f97316, #ea580c);"> <i data-lucide="check-circle" style="width:18px;height:18px;"></i> Verificar </button>
+        <button id="btnReset" onclick="resetGame()" class="flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm text-slate-300" style="background: #1e293b; border: 1px solid #475569;"> <i data-lucide="rotate-ccw" style="width:18px;height:18px;"></i> Reiniciar </button>
+       </div>
+      </div>
+      <div id="phaseIndicator" class="mt-4 flex flex-wrap gap-2"></div>
+      <div class="flex flex-wrap gap-3 mt-4">
+       <div class="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-bold" style="background: #0f172a; border: 1px solid #334155; color: #94a3b8;">
+        <i data-lucide="target" style="width:14px;height:14px;color:#f97316;"></i> <span>Acertos: <span id="statCorrect" class="text-emerald-400">0</span></span>
+       </div>
+       <div class="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-bold" style="background: #0f172a; border: 1px solid #334155; color: #94a3b8;">
+        <i data-lucide="x-circle" style="width:14px;height:14px;color:#ef4444;"></i> <span>Erros: <span id="statWrong" class="text-red-400">0</span></span>
+       </div>
+       <div class="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-bold" style="background: #0f172a; border: 1px solid #334155; color: #94a3b8;">
+        <i data-lucide="zap" style="width:14px;height:14px;color:#eab308;"></i> <span>Tentativas: <span id="statAttempts" class="text-yellow-400">0</span></span>
+       </div>
+      </div>
+      <div class="mt-4 w-full rounded-full h-2.5" style="background: #0f172a;">
+       <div id="progressBar" class="progress-bar-fill h-2.5 rounded-full" style="width: 0%; background: linear-gradient(90deg, #f97316, #eab308);"></div>
+      </div>
+     </div>
+    </div>
+   </div>   <div class="w-full px-4 pb-8">
+    <div class="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-5 gap-5">
+     <div class="lg:col-span-3">
+      <div class="rounded-2xl p-5" data-surface style="background: #1e293b; border: 1px solid #334155;">
+       <h2 class="text-lg font-extrabold text-white mb-1 flex items-center gap-2"><i data-lucide="clipboard-list" style="width:20px;height:20px;color:#f97316;"></i> Definições</h2>
+       <p class="text-slate-500 text-xs mb-4">Encaixe o termo correto em cada definição</p>
+       <div id="questionList" class="grid gap-3"></div>
+      </div>
+     </div><div class="lg:col-span-2">
+  <div class="rounded-2xl p-5 lg:sticky lg:top-5" data-surface style="background: #1e293b; border: 1px solid #334155;">
+   <h2 class="text-lg font-extrabold text-white mb-1 flex items-center gap-2"><i data-lucide="puzzle" style="width:20px;height:20px;color:#f97316;"></i> Termos</h2>
+   <p class="text-slate-500 text-xs mb-4">Arraste ou clique para encaixar</p>
+   <div id="termBank" class="grid grid-cols-2 gap-2.5"></div>
+  </div>
+ </div>
+</div>
+
+   </div>   <div id="completionModal" class="fixed inset-0 z-50 flex items-center justify-center p-4" style="display:none; background: rgba(0,0,0,0.7); backdrop-filter: blur(4px);">
+    <div class="rounded-3xl p-8 text-center max-w-md w-full" data-surface style="background: linear-gradient(160deg, #1e293b, #334155); border: 1px solid #475569;">
+     <div id="modalStars" class="mb-4"></div>
+     <h2 id="modalTitle" class="text-2xl font-black text-white mb-2"></h2>
+     <p id="modalMessage" class="text-slate-400 mb-2"></p>
+     <div id="modalStats" class="text-sm text-slate-500 mb-6"></div>
+     <button onclick="resetGame(); document.getElementById('completionModal').style.display='none';" class="px-6 py-3 rounded-xl font-bold text-white" style="background: linear-gradient(135deg, #f97316, #ea580c);">
+      <i data-lucide="rotate-ccw" style="width:16px;height:16px;display:inline;vertical-align:middle;"></i> Jogar Novamente
+     </button>
+    </div>
+   </div>   <div id="toast" class="toast"></div>
+  </div>  <script>
+    const PHASES = [
+      {
+        id: 1,
+        name: "Planos Anatômicos",
+        theme: { bg: "#7c3aed", accent: "#f97316", icon: "📐" },
+        questions: [
+          { id: 1, text: "Plano que divide o corpo em metades direita e esquerda iguais.", answer: "Plano Sagital Mediano" },
+          { id: 2, text: "Plano que divide o corpo em partes anterior e posterior.", answer: "Plano Frontal (Coronal)" },
+          { id: 3, text: "Plano que divide o corpo em partes superior e inferior.", answer: "Plano Transversal" }
+        ],
+        distractors: ["Plano Horizontal", "Plano Oblíquo"]
+      },
+      {
+        id: 2,
+        name: "Posição & Relação",
+        theme: { bg: "#3b82f6", accent: "#10b981", icon: "📍" },
+        questions: [
+          { id: 4, text: "Termo que indica uma estrutura mais próxima do tronco.", answer: "Proximal" },
+          { id: 5, text: "Termo que indica uma estrutura mais afastada do tronco.", answer: "Distal" },
+          { id: 6, text: "Termo que descreve o que está próximo à cabeça.", answer: "Cranial" },
+          { id: 7, text: "Termo que indica uma posição mais próxima da linha média.", answer: "Medial" }
+        ],
+        distractors: ["Superficial", "Profundo", "Contralateral"]
+      }
+    ];
+
+    let currentPhase = 1;
+    let phases = {};
+    let selectedTerm = null;
+    let locked = false;
+
+    PHASES.forEach(phase => {
+      phases[phase.id] = {
+        questions: phase.questions,
+        distractors: phase.distractors,
+        terms: [],
+        placements: {},
+        stats: { correct: 0, wrong: 0, attempts: 0 }
+      };
+    });
+
+    const defaultConfig = {
+      game_title: "🧬 Jogo de Encaixar",
+      game_subtitle: "Arraste os termos anatômicos para as definições corretas",
+      background_color: "#0f172a",
+      surface_color: "#1e293b",
+      text_color: "#f8fafc",
+      accent_color: "#f97316",
+      term_color: "#7c3aed",
+      font_family: "Nunito",
+      font_size: 16
+    };
+
+    if (window.elementSdk) {
+      window.elementSdk.init({
+        defaultConfig,
+        onConfigChange: async (config) => {
+          const bg = config.background_color || defaultConfig.background_color;
+          const surface = config.surface_color || defaultConfig.surface_color;
+          const text = config.text_color || defaultConfig.text_color;
+          const accent = config.accent_color || defaultConfig.accent_color;
+          const termCol = config.term_color || defaultConfig.term_color;
+          const font = config.font_family || defaultConfig.font_family;
+          const fontSize = config.font_size || defaultConfig.font_size;
+
+          const app = document.getElementById('app');
+          app.style.background = `linear-gradient(160deg, ${bg} 0%, ${surface} 50%, ${bg} 100%)`;
+
+          document.querySelectorAll('[data-surface]').forEach(el => {
+            el.style.background = surface;
+            el.style.borderColor = lighten(surface, 20);
+          });
+
+          document.getElementById('gameTitle').textContent = config.game_title || defaultConfig.game_title;
+          document.getElementById('gameSubtitle').textContent = config.game_subtitle || defaultConfig.game_subtitle;
+          document.getElementById('gameTitle').style.color = text;
+          document.getElementById('btnCheck').style.background = `linear-gradient(135deg, ${accent}, ${darken(accent, 15)})`;
+          document.getElementById('progressBar').style.background = `linear-gradient(90deg, ${accent}, ${lighten(accent, 20)})`;
+
+          document.querySelectorAll('.term-card:not(.used)').forEach(el => {
+            el.style.background = `linear-gradient(135deg, ${termCol}, ${lighten(termCol, 15)})`;
+          });
+
+          document.body.style.fontFamily = `${font}, Nunito, sans-serif`;
+
+          const base = fontSize;
+          document.getElementById('gameTitle').style.fontSize = `${base * 1.75}px`;
+          document.getElementById('gameSubtitle').style.fontSize = `${base * 0.88}px`;
+          document.querySelectorAll('.q-text').forEach(el => el.style.fontSize = `${base}px`);
+          document.querySelectorAll('.term-card').forEach(el => el.style.fontSize = `${base * 0.85}px`);
+        },
+        mapToCapabilities: (config) => ({
+          recolorables: [
+            { get: () => config.background_color || defaultConfig.background_color, set: (v) => { config.background_color = v; window.elementSdk.setConfig({ background_color: v }); } },
+            { get: () => config.surface_color || defaultConfig.surface_color, set: (v) => { config.surface_color = v; window.elementSdk.setConfig({ surface_color: v }); } },
+            { get: () => config.text_color || defaultConfig.text_color, set: (v) => { config.text_color = v; window.elementSdk.setConfig({ text_color: v }); } },
+            { get: () => config.accent_color || defaultConfig.accent_color, set: (v) => { config.accent_color = v; window.elementSdk.setConfig({ accent_color: v }); } },
+            { get: () => config.term_color || defaultConfig.term_color, set: (v) => { config.term_color = v; window.elementSdk.setConfig({ term_color: v }); } }
+          ],
+          borderables: [],
+          fontEditable: {
+            get: () => config.font_family || defaultConfig.font_family,
+            set: (v) => { config.font_family = v; window.elementSdk.setConfig({ font_family: v }); }
+          },
+          fontSizeable: {
+            get: () => config.font_size || defaultConfig.font_size,
+            set: (v) => { config.font_size = v; window.elementSdk.setConfig({ font_size: v }); }
+          }
+        }),
+        mapToEditPanelValues: (config) => new Map([
+          ["game_title", config.game_title || defaultConfig.game_title],
+          ["game_subtitle", config.game_subtitle || defaultConfig.game_subtitle]
+        ])
+      });
+    }
+
+    function hexToHsl(hex) {
+      let r = parseInt(hex.slice(1,3),16)/255, g = parseInt(hex.slice(3,5),16)/255, b = parseInt(hex.slice(5,7),16)/255;
+      let max = Math.max(r,g,b), min = Math.min(r,g,b), h, s, l = (max+min)/2;
+      if (max===min) { h=s=0; } else {
+        let d=max-min; s=l>0.5?d/(2-max-min):d/(max+min);
+        switch(max){ case r:h=((g-b)/d+(g<b?6:0))/6;break; case g:h=((b-r)/d+2)/6;break; case b:h=((r-g)/d+4)/6;break; }
+      }
+      return [h*360,s*100,l*100];
+    }
+    function hslToHex(h,s,l) {
+      s/=100;l/=100;
+      let a=s*Math.min(l,1-l), f=n=>{let k=(n+h/30)%12;return l-a*Math.max(Math.min(k-3,9-k,1),-1);};
+      return '#'+[f(0),f(8),f(4)].map(x=>Math.round(x*255).toString(16).padStart(2,'0')).join('');
+    }
+    function lighten(hex,amt){ try{ let[h,s,l]=hexToHsl(hex); return hslToHex(h,s,Math.min(100,l+amt)); }catch(e){return hex;} }
+    function darken(hex,amt){ try{ let[h,s,l]=hexToHsl(hex); return hslToHex(h,s,Math.max(0,l-amt)); }catch(e){return hex;} }
+
+    function getCurrentPhaseData() {
+      return phases[currentPhase];
+    }
+
+    function getCurrentPhaseInfo() {
+      return PHASES.find(p => p.id === currentPhase);
+    }
+
+    function updatePhaseIndicator() {
+      const indicator = document.getElementById('phaseIndicator');
+      indicator.innerHTML = '';
+      PHASES.forEach(phase => {
+        const btn = document.createElement('button');
+        const phaseData = phases[phase.id];
+        const isComplete = phaseData.stats.correct === phase.questions.length && phaseData.stats.attempts > 0;
+        const isCurrent = phase.id === currentPhase;
+
+        btn.className = 'px-4 py-2 rounded-lg font-bold text-xs md:text-sm transition-all';
+        btn.style.background = isCurrent ? phase.theme.bg : '#334155';
+        btn.style.color = '#fff';
+        btn.style.borderColor = isCurrent ? phase.theme.accent : '#475569';
+        btn.style.border = '2px solid';
+        btn.textContent = `${phase.theme.icon} ${phase.name}${isComplete ? ' ✓' : ''}`;
+        btn.onclick = () => loadPhase(phase.id);
+        indicator.appendChild(btn);
+      });
+    }
+
+    function loadPhase(phaseId) {
+      currentPhase = phaseId;
+      locked = false;
+      selectedTerm = null;
+      document.querySelectorAll('.term-card').forEach(t => t.classList.remove('selected'));
+
+      const phaseData = phases[phaseId];
+      const phaseInfo = PHASES.find(p => p.id === phaseId);
+      if (!phaseData.terms.length) {
+        phaseData.terms = shuffle([...phaseInfo.questions.map(q => q.answer), ...phaseInfo.distractors]);
+      }
+
+      updatePhaseIndicator();
+      renderQuestions();
+      renderTerms();
+      updateStats();
+      lucide.createIcons();
+    }
+
+    function init() {
+      loadPhase(1);
+    }
+
+    function shuffle(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function renderQuestions() {
+      const container = document.getElementById('questionList');
+      const phaseInfo = getCurrentPhaseInfo();
+      const phaseData = getCurrentPhaseData();
+      container.innerHTML = '';
+      
+      phaseData.questions.forEach((q, idx) => {
+        const card = document.createElement('div');
+        card.className = 'question-card rounded-2xl p-4';
+        card.style.cssText = 'background: #0f172a; border: 1px solid #334155;';
+        card.dataset.qid = q.id;
+
+        card.addEventListener('dragover', e => { e.preventDefault(); card.classList.add('drag-over-parent'); });
+        card.addEventListener('dragleave', () => card.classList.remove('drag-over-parent'));
+        card.addEventListener('drop', e => { e.preventDefault(); card.classList.remove('drag-over-parent'); handleDrop(q.id, e.dataTransfer.getData('text/plain')); });
+
+        card.innerHTML = `
+          <div class="flex items-start gap-3">
+            <span class="flex-shrink-0 flex items-center justify-center w-7 h-7 rounded-full text-xs font-black text-white" style="background: linear-gradient(135deg, ${phaseInfo.theme.accent}, ${lighten(phaseInfo.theme.accent, 15)});">${idx + 1}</span>
+            <div class="flex-1 min-w-0">
+              <p class="q-text text-slate-300 text-xs md:text-sm leading-relaxed mb-3 break-words">${q.text}</p>
+              <div class="drop-zone flex items-center justify-center text-xs md:text-sm font-bold text-slate-500 px-3 ${phaseData.placements[q.id] ? 'filled' : ''}" id="drop-${q.id}" data-qid="${q.id}">
+                ${phaseData.placements[q.id] ? `<span class="anim-pop">${phaseData.placements[q.id]}</span>` : '⬇ Solte'}
+              </div>
+            </div>
+          </div>
+        `;
+
+        const dropZone = card.querySelector('.drop-zone');
+        dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+        dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+        dropZone.addEventListener('drop', e => { e.preventDefault(); dropZone.classList.remove('drag-over'); card.classList.remove('drag-over-parent'); handleDrop(q.id, e.dataTransfer.getData('text/plain')); });
+
+        dropZone.addEventListener('click', () => {
+          if (locked) return;
+          if (selectedTerm) {
+            handleDrop(q.id, selectedTerm);
+            selectedTerm = null;
+            document.querySelectorAll('.term-card').forEach(t => t.classList.remove('selected'));
+          } else if (phaseData.placements[q.id]) {
+            delete phaseData.placements[q.id];
+            renderQuestions();
+            renderTerms();
+          }
+        });
+
+        container.appendChild(card);
+      });
+    }
+
+    function renderTerms() {
+      const container = document.getElementById('termBank');
+      const phaseInfo = getCurrentPhaseInfo();
+      const phaseData = getCurrentPhaseData();
+      container.innerHTML = '';
+      const placedTerms = Object.values(phaseData.placements);
+
+      phaseData.terms.forEach(term => {
+        const el = document.createElement('div');
+        const isUsed = placedTerms.includes(term);
+        el.className = `term-card rounded-xl px-3 py-3 text-center text-white font-bold text-xs md:text-sm ${isUsed ? 'used' : ''}`;
+        el.style.cssText = `background: linear-gradient(135deg, ${phaseInfo.theme.bg}, ${lighten(phaseInfo.theme.bg, 15)}); box-shadow: 0 4px 14px rgba(0,0,0,0.3);`;
+        el.textContent = term;
+        el.draggable = !isUsed;
+
+        if (!isUsed) {
+          el.addEventListener('dragstart', e => {
+            e.dataTransfer.setData('text/plain', term);
+            e.target.style.opacity = '0.5';
+          });
+          el.addEventListener('dragend', e => { e.target.style.opacity = '1'; });
+
+          el.addEventListener('click', () => {
+            if (locked) return;
+            if (selectedTerm === term) {
+              selectedTerm = null;
+              el.classList.remove('selected');
+            } else {
+              document.querySelectorAll('.term-card').forEach(t => t.classList.remove('selected'));
+              selectedTerm = term;
+              el.classList.add('selected');
+            }
+          });
+        }
+
+        container.appendChild(el);
+      });
+    }
+
+    function handleDrop(qId, term) {
+      if (locked) return;
+      const phaseData = getCurrentPhaseData();
+      Object.keys(phaseData.placements).forEach(k => {
+        if (phaseData.placements[k] === term) delete phaseData.placements[k];
+      });
+      phaseData.placements[qId] = term;
+      renderQuestions();
+      renderTerms();
+    }
+
+    function checkAnswers() {
+      if (locked) return;
+      const phaseInfo = getCurrentPhaseInfo();
+      const phaseData = getCurrentPhaseData();
+      const filledCount = Object.keys(phaseData.placements).length;
+      if (filledCount < phaseData.questions.length) {
+        showToast('Preencha todas as definições antes de verificar!', '#ef4444');
+        return;
+      }
+
+      locked = true;
+      phaseData.stats.attempts++;
+      let correct = 0;
+      let wrong = 0;
+
+      phaseData.questions.forEach(q => {
+        const dropEl = document.getElementById(`drop-${q.id}`);
+        if (!dropEl) return;
+        if (phaseData.placements[q.id] === q.answer) {
+          dropEl.classList.add('correct');
+          dropEl.style.borderColor = '#16a34a';
+          dropEl.style.background = '#052e16';
+          dropEl.style.color = '#4ade80';
+          correct++;
+        } else {
+          dropEl.classList.add('incorrect');
+          dropEl.classList.add('anim-shake');
+          dropEl.style.borderColor = '#dc2626';
+          dropEl.style.background = '#2a0a0a';
+          dropEl.style.color = '#f87171';
+          wrong++;
+        }
+      });
+
+      phaseData.stats.correct = correct;
+      phaseData.stats.wrong = wrong;
+      updateStats();
+
+      if (correct === phaseData.questions.length) {
+        const allPhasesComplete = PHASES.every(p => phases[p.id].stats.correct === p.questions.length && phases[p.id].stats.attempts > 0);
+        setTimeout(() => {
+          launchConfetti();
+          if (allPhasesComplete) {
+            showCampaignCompletion();
+          } else {
+            showPhaseCompletion();
+          }
+        }, 600);
+      } else {
+        showToast(`${correct} correto(s), ${wrong} errado(s). Tente novamente!`, phaseInfo.theme.accent);
+        setTimeout(() => {
+          locked = false;
+          phaseData.questions.forEach(q => {
+            const dropEl = document.getElementById(`drop-${q.id}`);
+            if (dropEl && dropEl.classList.contains('incorrect')) {
+              delete phaseData.placements[q.id];
+            }
+          });
+          renderQuestions();
+          renderTerms();
+        }, 1800);
+      }
+    }
+
+    function updateStats() {
+      const phaseInfo = getCurrentPhaseInfo();
+      const phaseData = getCurrentPhaseData();
+      document.getElementById('statCorrect').textContent = phaseData.stats.correct;
+      document.getElementById('statWrong').textContent = phaseData.stats.wrong;
+      document.getElementById('statAttempts').textContent = phaseData.stats.attempts;
+      const pct = (phaseData.stats.correct / phaseData.questions.length) * 100;
+      document.getElementById('progressBar').style.width = pct + '%';
+      document.getElementById('progressBar').style.background = `linear-gradient(90deg, ${phaseInfo.theme.accent}, ${lighten(phaseInfo.theme.accent, 20)})`;
+    }
+
+    function showToast(msg, color) {
+      const toast = document.getElementById('toast');
+      toast.textContent = msg;
+      toast.style.background = color;
+      toast.style.color = '#fff';
+      toast.classList.add('show');
+      setTimeout(() => toast.classList.remove('show'), 2800);
+    }
+
+    function showPhaseCompletion() {
+      const phaseInfo = getCurrentPhaseInfo();
+      const nextPhase = currentPhase < PHASES.length ? currentPhase + 1 : null;
+      const modal = document.getElementById('completionModal');
+      const phaseData = getCurrentPhaseData();
+      const stars = phaseData.stats.attempts === 1 ? 3 : phaseData.stats.attempts === 2 ? 2 : 1;
+
+      document.getElementById('modalStars').innerHTML = Array.from({length: 3}, (_, i) =>
+        `<span class="star ${i < stars ? 'earned' : ''}" style="animation-delay:${i*0.15}s; color: ${i < stars ? '#eab308' : '#475569'};">★</span>`
+      ).join('');
+
+      const titles = ['🏆 Perfeito!', '👏 Muito Bom!', '💪 Conseguiu!'];
+      document.getElementById('modalTitle').textContent = titles[Math.min(phaseData.stats.attempts - 1, 2)];
+      document.getElementById('modalMessage').textContent = nextPhase 
+        ? `Fase ${phaseInfo.id} completa! Próxima: ${PHASES[nextPhase - 1].name}` 
+        : 'Última fase completa!';
+      document.getElementById('modalStats').innerHTML = `${phaseData.stats.correct}/${phaseData.questions.length} acertos
+        <button onclick="${nextPhase ? `loadPhase(${nextPhase})` : 'resetCampaign()'}; document.getElementById('completionModal').style.display=\'none\';" 
+                style="display:block; margin:12px auto 0; padding:8px 16px; background:${phaseInfo.theme.accent}; color:#fff; border:none; border-radius:8px; cursor:pointer; font-weight:bold;">
+          ${nextPhase ? '➜ Próxima Fase' : '🔄 Começar Novamente'}
+        </button>`;
+
+      modal.style.display = 'flex';
+      setTimeout(() => lucide.createIcons(), 50);
+    }
+
+    function showCampaignCompletion() {
+      const modal = document.getElementById('completionModal');
+      const totalAttempts = PHASES.reduce((sum, p) => sum + phases[p.id].stats.attempts, 0);
+      const totalCorrect = PHASES.reduce((sum, p) => sum + phases[p.id].stats.correct, 0);
+      const totalQuestions = PHASES.reduce((sum, p) => sum + p.questions.length, 0);
+
+      document.getElementById('modalStars').innerHTML = Array.from({length: 5}, (_, i) =>
+        `<span class="star earned" style="animation-delay:${i*0.15}s; color:#eab308;">★</span>`
+      ).join('');
+
+      document.getElementById('modalTitle').textContent = '🎓 CAMPANHA COMPLETA!';
+      document.getElementById('modalMessage').textContent = 'Você dominou os conceitos básicos de Anatomia!';
+      document.getElementById('modalStats').innerHTML = `Todas as ${PHASES.length} fases conquistadas!
+        <br><strong>${totalCorrect}/${totalQuestions}</strong> acertos
+        <br>em <strong>${totalAttempts}</strong> tentativa(s) no total
+        <button onclick="resetCampaign(); document.getElementById('completionModal').style.display='none';" 
+                style="display:block; margin:12px auto 0; padding:8px 16px; background:linear-gradient(135deg, #f97316, #ea580c); color:#fff; border:none; border-radius:8px; cursor:pointer; font-weight:bold;">
+          🔄 Jogar Novamente
+        </button>`;
+
+      modal.style.display = 'flex';
+      setTimeout(() => lucide.createIcons(), 50);
+    }
+
+    function launchConfetti() {
+      const colors = ['#f97316','#eab308','#22c55e','#3b82f6','#a855f7','#ec4899'];
+      for (let i = 0; i < 60; i++) {
+        const piece = document.createElement('div');
+        piece.className = 'confetti-piece';
+        piece.style.left = Math.random() * 100 + '%';
+        piece.style.top = '-10px';
+        piece.style.background = colors[Math.floor(Math.random() * colors.length)];
+        piece.style.transform = `rotate(${Math.random()*360}deg)`;
+        document.body.appendChild(piece);
+
+        const x = (Math.random() - 0.5) * 600;
+        const y = Math.random() * window.innerHeight;
+        const r = Math.random() * 720;
+        const dur = 1500 + Math.random() * 1500;
+
+        piece.animate([
+          { transform: `translate(0,0) rotate(0deg)`, opacity: 1 },
+          { transform: `translate(${x}px, ${y}px) rotate(${r}deg)`, opacity: 0 }
+        ], { duration: dur, easing: 'cubic-bezier(0.25,0.46,0.45,0.94)' });
+
+        setTimeout(() => piece.remove(), dur);
+      }
+    }
+
+    function resetGame() {
+      document.getElementById('completionModal').style.display = 'none';
+      const phaseInfo = getCurrentPhaseInfo();
+      phases[currentPhase] = {
+        questions: phaseInfo.questions,
+        distractors: phaseInfo.distractors,
+        terms: shuffle([...phaseInfo.questions.map(q => q.answer), ...phaseInfo.distractors]),
+        placements: {},
+        stats: { correct: 0, wrong: 0, attempts: 0 }
+      };
+      loadPhase(currentPhase);
+    }
+
+    function resetCampaign() {
+      document.getElementById('completionModal').style.display = 'none';
+      PHASES.forEach(phase => {
+        phases[phase.id] = {
+          questions: phase.questions,
+          distractors: phase.distractors,
+          terms: shuffle([...phase.questions.map(q => q.answer), ...phase.distractors]),
+          placements: {},
+          stats: { correct: 0, wrong: 0, attempts: 0 }
+        };
+      });
+      loadPhase(1);
+    }
+
+    init();
+  </script> </body>
+</html>
