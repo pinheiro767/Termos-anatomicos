@@ -153,26 +153,73 @@
     const PHASES = [
       {
         id: 1,
-        name: "Planos Anatômicos",
-        theme: { bg: "#7c3aed", accent: "#f97316", icon: "📐" },
+        name: "Posição Anatômica",
+        theme: { bg: "#7c3aed", accent: "#f97316", icon: "🧍" },
         questions: [
-          { id: 1, text: "Plano que divide o corpo em metades direita e esquerda iguais.", answer: "Plano Sagital Mediano" },
-          { id: 2, text: "Plano que divide o corpo em partes anterior e posterior.", answer: "Plano Frontal (Coronal)" },
-          { id: 3, text: "Plano que divide o corpo em partes superior e inferior.", answer: "Plano Transversal" }
+          { id: 1, text: "Na posição anatômica, as palmas das mãos ficam voltadas para qual direção?", answer: "Anteriormente" },
+          { id: 2, text: "Na posição anatômica, a cabeça está orientada para:", answer: "Anteriormente" },
+          { id: 3, text: "Na posição anatômica, os pés ficam:", answer: "Paralelos" },
+          { id: 4, text: "Os membros superiores ficam posicionados:", answer: "Ao lado do corpo" },
+          { id: 5, text: "A posição anatômica é utilizada para evitar:", answer: "Ambiguidade" }
         ],
-        distractors: ["Plano Horizontal", "Plano Oblíquo"]
+        distractors: ["Posteriormente", "Fletidos", "Afastados", "Flexionados", "Rotacionados"]
       },
       {
         id: 2,
-        name: "Posição & Relação",
-        theme: { bg: "#3b82f6", accent: "#10b981", icon: "📍" },
+        name: "Planos Anatômicos",
+        theme: { bg: "#2563eb", accent: "#10b981", icon: "📐" },
         questions: [
-          { id: 4, text: "Termo que indica uma estrutura mais próxima do tronco.", answer: "Proximal" },
-          { id: 5, text: "Termo que indica uma estrutura mais afastada do tronco.", answer: "Distal" },
-          { id: 6, text: "Termo que descreve o que está próximo à cabeça.", answer: "Cranial" },
-          { id: 7, text: "Termo que indica uma posição mais próxima da linha média.", answer: "Medial" }
+          { id: 6, text: "Plano que divide o corpo em metades direita e esquerda iguais.", answer: "Plano Sagital Mediano" },
+          { id: 7, text: "Plano que divide o corpo em anterior e posterior.", answer: "Plano Frontal (Coronal)" },
+          { id: 8, text: "Plano que divide o corpo em superior e inferior.", answer: "Plano Transversal" },
+          { id: 9, text: "Plano paralelo ao plano mediano.", answer: "Plano Sagital" },
+          { id: 10, text: "Plano usado em exames de imagem como tomografia.", answer: "Plano Transversal" }
         ],
-        distractors: ["Superficial", "Profundo", "Contralateral"]
+        distractors: ["Plano Oblíquo", "Plano Horizontal", "Plano Lateral", "Plano Vertical"]
+      },
+      {
+        id: 3,
+        name: "Relação e Comparação",
+        theme: { bg: "#dc2626", accent: "#f59e0b", icon: "📍" },
+        questions: [
+          { id: 11, text: "Mais próximo do tronco.", answer: "Proximal" },
+          { id: 12, text: "Mais distante do tronco.", answer: "Distal" },
+          { id: 13, text: "Mais próximo do plano mediano.", answer: "Medial" },
+          { id: 14, text: "Mais distante do plano mediano.", answer: "Lateral" },
+          { id: 15, text: "Mais próximo da superfície.", answer: "Superficial" },
+          { id: 16, text: "Mais distante da superfície.", answer: "Profundo" },
+          { id: 17, text: "Mais próximo da cabeça.", answer: "Superior" },
+          { id: 18, text: "Mais próximo dos pés.", answer: "Inferior" }
+        ],
+        distractors: ["Intermediário", "Interno", "Externo", "Rostral"]
+      },
+      {
+        id: 4,
+        name: "Lateralidade",
+        theme: { bg: "#0891b2", accent: "#22c55e", icon: "↔️" },
+        questions: [
+          { id: 19, text: "Estruturas presentes dos dois lados do corpo.", answer: "Bilaterais" },
+          { id: 20, text: "Estrutura presente em apenas um lado.", answer: "Unilateral" },
+          { id: 21, text: "Mesma lateralidade.", answer: "Ipsilateral" },
+          { id: 22, text: "Lados opostos.", answer: "Contralateral" },
+          { id: 23, text: "Rim direito e rim esquerdo são:", answer: "Bilaterais" }
+        ],
+        distractors: ["Medial", "Anterior", "Posterior", "Distal"]
+      },
+      {
+        id: 5,
+        name: "Movimentos Anatômicos",
+        theme: { bg: "#7c2d12", accent: "#eab308", icon: "🏃" },
+        questions: [
+          { id: 24, text: "Diminui o ângulo entre estruturas.", answer: "Flexão" },
+          { id: 25, text: "Aumenta o ângulo entre estruturas.", answer: "Extensão" },
+          { id: 26, text: "Afasta do plano mediano.", answer: "Abdução" },
+          { id: 27, text: "Aproxima do plano mediano.", answer: "Adução" },
+          { id: 28, text: "Giro em torno do eixo.", answer: "Rotação" },
+          { id: 29, text: "Movimento circular combinado.", answer: "Circundução" },
+          { id: 30, text: "Movimento específico do tornozelo para cima.", answer: "Dorsiflexão" }
+        ],
+        distractors: ["Pronação", "Supinação", "Elevação", "Depressão"]
       }
     ];
 
@@ -631,4 +678,4 @@
 
     init();
   </script> </body>
-</html>
+ </html>
